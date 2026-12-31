@@ -227,9 +227,9 @@ Roles: `admin` (all), `operator` (jobs, workers, dispatcher, providers, read mon
 ## Deploying to Vercel
 
 1. Create a managed PostgreSQL database (Neon, Supabase, Render, ...) and optionally Redis. Set `DATABASE_URL`, `DATABASE_SSL=true`, `AUTH_SECRET`, `CRON_SECRET`, `APP_URL` in Vercel. Run `npm run db:migrate` and `npm run db:seed` against that database from your machine or CI.
-2. Deploy the repository. `vercel.json` schedules `GET /api/cron/dispatch` every minute. Vercel sends `Authorization: Bearer $CRON_SECRET`.
+2. Deploy the repository. `vercel.json` schedules `GET /api/cron/dispatch` once a day, because the Vercel Hobby plan allows only daily cron jobs. Job submission also triggers dispatch and workers claim jobs directly, so the cron is only a fallback. On Pro you can change the schedule to `* * * * *`. Vercel sends `Authorization: Bearer $CRON_SECRET`.
 3. Deploy the dispatcher daemon as a long-running Render Background Worker or container: `npm run dispatcher` (set `DATABASE_URL` and optionally `REDIS_URL`).
-4. Deploy workers outside Vercel: Render worker services run `npm run worker`, Docker workers use the `worker` image target. Each needs its own registration token.
+4. Deploy workers outside Vercel: Render worker services run `npm run worker`, Docker workers use the `worker` image target. Each needs its own registration token. `render.yaml` defines one Render worker web service (`xav-worker-01`) from the Docker worker image. Render needs a Git repository to deploy it.
 5. Serverless functions never hold long-lived dispatcher state. All queues live in PostgreSQL/Redis and all secrets come from environment variables.
 
 ## Security
