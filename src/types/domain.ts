@@ -215,6 +215,16 @@ export interface TimeSeriesPoint {
   failures: number;
 }
 
+export interface UserSummary {
+  id: string;
+  email: string;
+  displayName: string;
+  role: string;
+  isActive: boolean;
+  lastLoginAt: string | null;
+  createdAt: string;
+}
+
 export interface ApiKeySummary {
   id: string;
   name: string;

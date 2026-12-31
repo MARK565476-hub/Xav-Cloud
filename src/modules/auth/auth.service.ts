@@ -8,6 +8,7 @@ export async function loginUser(
   password: string,
   ip: string,
   userAgent: string,
+  rememberMe = true,
 ): Promise<AuthUser> {
   const result = await query<{
     id: string;
@@ -39,7 +40,7 @@ export async function loginUser(
     throw forbidden("This account is disabled");
   }
 
-  const session = await createSession(user.id, { ip, userAgent });
+  const session = await createSession(user.id, { ip, userAgent }, { rememberMe });
   await query("UPDATE users SET last_login_at = now() WHERE id = $1", [user.id]);
   await recordAudit({
     actorType: "user",

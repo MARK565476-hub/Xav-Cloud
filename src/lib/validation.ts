@@ -6,7 +6,26 @@ const jobTypeEnum = z.enum(JOB_TYPES as [string, ...string[]]);
 export const loginSchema = z.object({
   email: z.string().email().max(254),
   password: z.string().min(1).max(200),
+  rememberMe: z.boolean().optional().default(true),
 });
+
+const userRoleSchema = z.enum(["admin", "operator", "viewer"]);
+
+export const createUserSchema = z.object({
+  email: z.string().email().max(254),
+  displayName: z.string().trim().min(2).max(80),
+  password: z.string().min(10).max(200),
+  role: userRoleSchema,
+});
+
+export const updateUserSchema = z
+  .object({
+    displayName: z.string().trim().min(2).max(80).optional(),
+    role: userRoleSchema.optional(),
+    isActive: z.boolean().optional(),
+    password: z.string().min(10).max(200).optional(),
+  })
+  .refine((value) => Object.keys(value).length > 0, { message: "No changes supplied" });
 
 export const registerWorkerSchema = z.object({
   registrationToken: z.string().startsWith("wrt_").optional(),

@@ -12,6 +12,7 @@ export function LoginForm() {
   const router = useRouter();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [rememberMe, setRememberMe] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
 
@@ -22,7 +23,7 @@ export function LoginForm() {
     try {
       await apiFetch("/api/auth/login", {
         method: "POST",
-        body: JSON.stringify({ email, password }),
+        body: JSON.stringify({ email, password, rememberMe }),
       });
       router.replace("/");
       router.refresh();
@@ -58,6 +59,15 @@ export function LoginForm() {
           placeholder="••••••••••••"
         />
       </div>
+      <label className="flex cursor-pointer items-center gap-2 text-[11px] text-white/45">
+        <input
+          type="checkbox"
+          checked={rememberMe}
+          onChange={(event) => setRememberMe(event.target.checked)}
+          className="h-3 w-3 accent-white"
+        />
+        Keep me signed in on this browser
+      </label>
       {error && (
         <div className="flex items-start gap-2 rounded-md border border-red-500/20 bg-red-500/[0.07] px-3 py-2 text-xs text-red-300">
           <AlertCircle className="mt-0.5 h-3.5 w-3.5 shrink-0" />

@@ -31,14 +31,23 @@ export async function verifyPassword(password: string, hash: string): Promise<bo
   return bcrypt.compare(password, hash);
 }
 
+/**
+ * Creates a server-side session and sets the session cookie.
+ * `rememberMe: true` keeps the cookie after the browser closes (up to the
+ * session TTL setting). `rememberMe: false` uses a browser-session cookie.
+ * Passwords are never stored in cookies; the cookie holds an opaque token
+ * whose SHA-256 hash is kept in the sessions table.
+ */
 export async function createSession(
   userId: string,
   meta: { ip?: string; userAgent?: string } = {},
+  options: { rememberMe?: boolean } = {},
 ): Promise<{ token: string; expiresAt: Date }> {
+  const rememberMe = options.rememberMe ?? true;
   const settings = await query<{ session_ttl_hours: number }>(
     "SELECT session_ttl_hours FROM system_settings WHERE id = 1",
   );
-  const ttlHours = Number(settings.rows[0]?.session_ttl_hours ?? 168);
+  const ttlHours = rememberMe ? Number(settings.rows[0]?.session_ttl_hours ?? 168) : 12;
   const token = randomToken("xss", 32);
   const expiresAt = new Date(Date.now() + ttlHours * 3600 * 1000);
   await query(
@@ -53,7 +62,7 @@ export async function createSession(
     sameSite: "lax",
     secure: getEnv().NODE_ENV === "production",
     path: "/",
-    expires: expiresAt,
+    ...(rememberMe ? { expires: expiresAt } : {}),
   });
   return { token, expiresAt };
 }

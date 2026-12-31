@@ -11,6 +11,7 @@ export type Permission =
   | "settings:read"
   | "settings:write"
   | "apikeys:manage"
+  | "users:manage"
   | "audit:read";
 
 export const ALL_PERMISSIONS: Permission[] = [
@@ -26,6 +27,7 @@ export const ALL_PERMISSIONS: Permission[] = [
   "settings:read",
   "settings:write",
   "apikeys:manage",
+  "users:manage",
   "audit:read",
 ];
 

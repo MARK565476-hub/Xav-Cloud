@@ -11,7 +11,13 @@ export async function POST(request: Request) {
     const ip = clientIp(request);
     await enforceRateLimit(`login:${ip}`, 10, 60);
     const input = loginSchema.parse(await readJson(request));
-    const user = await loginUser(input.email, input.password, ip, request.headers.get("user-agent") ?? "");
+    const user = await loginUser(
+      input.email,
+      input.password,
+      ip,
+      request.headers.get("user-agent") ?? "",
+      input.rememberMe,
+    );
     return jsonOk({ user });
   });
 }

@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { KeyRound, Lock, ServerCog, SlidersHorizontal, Wrench } from "lucide-react";
+import { KeyRound, Lock, ServerCog, SlidersHorizontal, Users, Wrench } from "lucide-react";
 import { PageHeader } from "@/components/ui/page-header";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -7,7 +7,9 @@ import { DispatcherSettingsForm } from "@/components/settings/dispatcher-setting
 import { SystemSettingsForm } from "@/components/settings/system-settings-form";
 import { ProviderLimitsForm } from "@/components/settings/provider-limits-form";
 import { ApiKeysPanel } from "@/components/settings/api-keys-panel";
+import { UsersPanel } from "@/components/settings/users-panel";
 import { getDispatcherSettings, getSystemSettings } from "@/modules/dispatcher/settings";
+import { listUsers } from "@/modules/auth/users.service";
 import { listProviders } from "@/modules/providers/providers.service";
 import { listApiKeys } from "@/modules/auth/api-keys.service";
 import { getSessionUser } from "@/lib/auth";
@@ -22,12 +24,14 @@ export default async function SettingsPage() {
   const canWriteSettings = permissions.includes("settings:write");
   const canWriteWorkers = permissions.includes("workers:write");
   const canManageKeys = permissions.includes("apikeys:manage");
+  const canManageUsers = permissions.includes("users:manage");
 
-  const [dispatcher, system, providers, apiKeys] = await Promise.all([
+  const [dispatcher, system, providers, apiKeys, users] = await Promise.all([
     getDispatcherSettings(),
     getSystemSettings(),
     listProviders(),
     canManageKeys ? listApiKeys() : Promise.resolve([]),
+    canManageUsers ? listUsers() : Promise.resolve([]),
   ]);
 
   return (
@@ -45,6 +49,7 @@ export default async function SettingsPage() {
           ["platform", "Authentication & limits"],
           ["providers", "Resource limits"],
           ["api-keys", "API keys"],
+          ["users", "Users"],
           ["maintenance", "Maintenance"],
         ].map(([anchor, label]) => (
           <a
@@ -155,6 +160,29 @@ export default async function SettingsPage() {
             <ApiKeysPanel initialKeys={apiKeys} readOnly={!canWriteSettings} />
           ) : (
             <p className="text-xs text-white/35">Only admins can manage API keys.</p>
+          )}
+        </CardContent>
+      </Card>
+
+      <Card id="users" className="scroll-mt-20">
+        <CardHeader>
+          <CardTitle className="flex items-center gap-2">
+            <Users className="h-3.5 w-3.5 text-white/45" /> User accounts
+          </CardTitle>
+          <CardDescription>
+            Create sign-in accounts for your team. Each user gets their own role and a persistent
+            session cookie after sign-in.
+          </CardDescription>
+        </CardHeader>
+        <CardContent>
+          {canManageUsers ? (
+            <UsersPanel
+              initialUsers={users}
+              currentUserId={user?.id ?? null}
+              readOnly={!canWriteSettings}
+            />
+          ) : (
+            <p className="text-xs text-white/35">Only admins can manage user accounts.</p>
           )}
         </CardContent>
       </Card>
