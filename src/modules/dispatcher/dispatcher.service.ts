@@ -262,29 +262,73 @@ async function loadProviderCapacity(): Promise<Record<string, ProviderCapacity>>
 }
 
 async function loadCandidates(staleSeconds: number): Promise<CandidateWorker[]> {
-  const result = await query<{
-    id: string;
-    code: string;
-    name: string;
-    provider: string;
-    cpu_usage: number;
-    memory_usage: number;
-    current_job_count: number;
-    max_concurrent_jobs: number;
-    supported_job_types: string[];
-    last_heartbeat_at: Date | null;
-    enabled: boolean;
-    status: string;
-    jobs_completed: number;
-  }>(
-    `SELECT id, code, name, provider, cpu_usage, memory_usage, current_job_count,
-            max_concurrent_jobs, supported_job_types, last_heartbeat_at, enabled, status, jobs_completed
-     FROM workers
-     WHERE enabled AND deregistered_at IS NULL AND status IN ('online', 'busy')
-       AND last_heartbeat_at IS NOT NULL
-       AND last_heartbeat_at > now() - make_interval(secs => $1)`,
-    [staleSeconds],
-  );
+  const [result, typeStats, recentFailures] = await Promise.all([
+    query<{
+      id: string;
+      code: string;
+      name: string;
+      provider: string;
+      cpu_usage: number;
+      memory_usage: number;
+      current_job_count: number;
+      max_concurrent_jobs: number;
+      supported_job_types: string[];
+      last_heartbeat_at: Date | null;
+      enabled: boolean;
+      status: string;
+      jobs_completed: number;
+      jobs_failed: number;
+    }>(
+      `SELECT id, code, name, provider, cpu_usage, memory_usage, current_job_count,
+              max_concurrent_jobs, supported_job_types, last_heartbeat_at, enabled, status,
+              jobs_completed, jobs_failed
+       FROM workers
+       WHERE enabled AND deregistered_at IS NULL AND status IN ('online', 'busy')
+         AND last_heartbeat_at IS NOT NULL
+         AND last_heartbeat_at > now() - make_interval(secs => $1)`,
+      [staleSeconds],
+    ),
+    query<{
+      assigned_worker_id: string;
+      job_type: string;
+      completed: number;
+      failed: number;
+      avg_duration_ms: number | null;
+    }>(
+      `SELECT assigned_worker_id, job_type,
+              count(*) FILTER (WHERE status = 'completed')::int AS completed,
+              count(*) FILTER (WHERE status IN ('failed', 'timed_out'))::int AS failed,
+              avg(duration_ms) FILTER (WHERE status = 'completed' AND duration_ms IS NOT NULL)::float AS avg_duration_ms
+       FROM jobs
+       WHERE assigned_worker_id IS NOT NULL AND created_at > now() - interval '30 days'
+       GROUP BY assigned_worker_id, job_type`,
+    ),
+    query<{ worker_id: string; job_type: string; failures: number }>(
+      `SELECT a.worker_id, j.job_type, count(*)::int AS failures
+       FROM job_attempts a JOIN jobs j ON j.id = a.job_id
+       WHERE a.worker_id IS NOT NULL AND a.status IN ('failed', 'timed_out')
+         AND a.finished_at > now() - interval '5 minutes'
+       GROUP BY a.worker_id, j.job_type`,
+    ),
+  ]);
+
+  const statsByWorker = new Map<string, Record<string, { completed: number; failed: number; avgDurationMs: number | null }>>();
+  for (const row of typeStats.rows) {
+    const entry = statsByWorker.get(row.assigned_worker_id) ?? {};
+    entry[row.job_type] = {
+      completed: Number(row.completed),
+      failed: Number(row.failed),
+      avgDurationMs: row.avg_duration_ms === null ? null : Number(row.avg_duration_ms),
+    };
+    statsByWorker.set(row.assigned_worker_id, entry);
+  }
+  const failuresByWorker = new Map<string, Record<string, number>>();
+  for (const row of recentFailures.rows) {
+    const entry = failuresByWorker.get(row.worker_id) ?? {};
+    entry[row.job_type] = Number(row.failures);
+    failuresByWorker.set(row.worker_id, entry);
+  }
+
   return result.rows.map((row) => ({
     id: row.id,
     code: row.code,
@@ -299,6 +343,9 @@ async function loadCandidates(staleSeconds: number): Promise<CandidateWorker[]> 
     enabled: row.enabled,
     status: row.status,
     jobsCompleted: Number(row.jobs_completed),
+    jobsFailed: Number(row.jobs_failed),
+    typeStats: statsByWorker.get(row.id) ?? {},
+    recentFailures: failuresByWorker.get(row.id) ?? {},
   }));
 }
 

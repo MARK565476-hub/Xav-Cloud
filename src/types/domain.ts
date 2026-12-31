@@ -10,6 +10,7 @@ export type JobStatus =
   | "timed_out";
 export type AttemptStatus = "running" | "completed" | "failed" | "timed_out" | "cancelled";
 export type DispatchStrategy =
+  | "smart"
   | "least_loaded"
   | "capability_based"
   | "round_robin"

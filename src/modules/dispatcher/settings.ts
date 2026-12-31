@@ -17,7 +17,7 @@ export async function getDispatcherSettings(): Promise<DispatcherSettings> {
   const row = result.rows[0];
   if (!row) {
     return {
-      strategy: "least_loaded",
+      strategy: "smart",
       weights: { cpu: 0.3, memory: 0.25, load: 0.3, health: 0.15 },
       retryMaxAttempts: 3,
       retryBackoffSeconds: 10,

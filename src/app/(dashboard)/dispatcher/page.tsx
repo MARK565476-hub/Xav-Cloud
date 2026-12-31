@@ -23,6 +23,7 @@ import { formatDuration, formatNumber, formatRelative, shortId } from "@/lib/for
 export const dynamic = "force-dynamic";
 
 const STRATEGY_LABELS: Record<string, string> = {
+  smart: "Smart",
   least_loaded: "Least loaded",
   capability_based: "Capability based",
   round_robin: "Round robin",

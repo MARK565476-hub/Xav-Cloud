@@ -4,6 +4,12 @@ import type {
   SystemSettings,
 } from "@/types/domain";
 
+export interface WorkerTypeStats {
+  completed: number;
+  failed: number;
+  avgDurationMs: number | null;
+}
+
 export interface CandidateWorker {
   id: string;
   code: string;
@@ -18,6 +24,11 @@ export interface CandidateWorker {
   enabled: boolean;
   status: string;
   jobsCompleted: number;
+  jobsFailed?: number;
+  /** Performance history per job type, keyed by job type (last 30 days). */
+  typeStats?: Record<string, WorkerTypeStats>;
+  /** Failed or timed-out attempts per job type in the last few minutes. */
+  recentFailures?: Record<string, number>;
 }
 
 export interface ProviderCapacity {
@@ -92,18 +103,103 @@ function normalizedWeights(weights: DispatcherSettings["weights"]) {
   };
 }
 
+const clamp01 = (value: number) => Math.max(0, Math.min(1, value));
+
+/**
+ * Smart score: blends live resource headroom with history and balance.
+ *  - base (45%): CPU, memory, free slots and heartbeat health (from weights)
+ *  - reliability (15%): success rate with Laplace smoothing (new workers are not punished)
+ *  - speed (10%): fast average run time for this job type
+ *  - skill (5%): workers that support fewer job types are more specialized
+ *  - experience (10%): completed jobs of this type
+ *  - type success (5%): success rate for this job type
+ *  - provider room (10%): free capacity left on the provider account
+ * Recent failures for the same job type subtract a penalty (short cooldown).
+ */
+function smartScore(
+  worker: CandidateWorker,
+  jobType: string,
+  ctx: SelectionContext,
+  priority: number,
+): { score: number; parts: string[] } {
+  const weights = normalizedWeights(ctx.weights);
+  const cpuScore = clamp01(1 - worker.cpuUsage / 100);
+  const memoryScore = clamp01(1 - worker.memoryUsage / 100);
+  const loadScore = clamp01(1 - worker.currentJobCount / Math.max(1, worker.maxConcurrentJobs));
+  const age = heartbeatAgeSeconds(worker, ctx.now) ?? ctx.staleWorkerSeconds;
+  const healthScore = clamp01(1 - age / Math.max(1, ctx.staleWorkerSeconds));
+  const base =
+    cpuScore * weights.cpu +
+    memoryScore * weights.memory +
+    loadScore * weights.load +
+    healthScore * weights.health;
+
+  const completed = Math.max(0, worker.jobsCompleted);
+  const failed = Math.max(0, worker.jobsFailed ?? 0);
+  const reliability = clamp01((completed + 1.9) / (completed + failed + 2));
+
+  const stats = worker.typeStats?.[jobType];
+  const typeCompleted = Math.max(0, stats?.completed ?? 0);
+  const typeFailed = Math.max(0, stats?.failed ?? 0);
+  const typeSuccess = clamp01((typeCompleted + 1.9) / (typeCompleted + typeFailed + 2));
+  const experience = clamp01(typeCompleted / (typeCompleted + 3));
+  const avgSeconds = stats?.avgDurationMs != null ? stats.avgDurationMs / 1000 : null;
+  const speed = avgSeconds === null ? 0.6 : clamp01(1 / (1 + avgSeconds / 30));
+
+  const skill = clamp01(1 / Math.max(1, worker.supportedJobTypes.length));
+
+  const capacity = ctx.providerCapacity[worker.provider];
+  const providerRoom = capacity
+    ? clamp01(1 - capacity.runningJobs / Math.max(1, capacity.maxConcurrentJobs))
+    : 0.5;
+
+  // High-priority jobs care more about speed and reliability of the chosen worker.
+  const urgent = priority >= 8 ? 0.05 : 0;
+  const weighted =
+    base * (0.45 - urgent) +
+    reliability * 0.15 +
+    speed * (0.1 + urgent) +
+    skill * 0.05 +
+    experience * 0.1 +
+    typeSuccess * 0.05 +
+    providerRoom * 0.1;
+
+  // Cap weight total at 1.0 (weights above sum to 1.02 for urgent jobs; clamp after).
+  const recent = Math.max(0, worker.recentFailures?.[jobType] ?? 0);
+  const penalty = Math.min(0.6, recent * 0.2);
+  const score = clamp01(weighted - penalty);
+
+  const parts = [
+    `base ${base.toFixed(2)}`,
+    `reliability ${reliability.toFixed(2)}`,
+    `speed ${speed.toFixed(2)}`,
+    `skill ${skill.toFixed(2)}`,
+    `experience ${experience.toFixed(2)}`,
+    `typeSuccess ${typeSuccess.toFixed(2)}`,
+    `provider ${providerRoom.toFixed(2)}`,
+  ];
+  if (penalty > 0) parts.push(`recentFailures ${recent} (-${penalty.toFixed(2)})`);
+  return { score, parts };
+}
+
 export function scoreCandidate(
   worker: CandidateWorker,
   ctx: SelectionContext,
   priority = 5,
+  jobType = "",
 ): { score: number; reason: string } {
   const weights = normalizedWeights(ctx.weights);
-  const clamp = (value: number) => Math.max(0, Math.min(1, value));
+  const clamp = clamp01;
   const cpuScore = clamp(1 - worker.cpuUsage / 100);
   const memoryScore = clamp(1 - worker.memoryUsage / 100);
   const loadScore = clamp(1 - worker.currentJobCount / Math.max(1, worker.maxConcurrentJobs));
   const age = heartbeatAgeSeconds(worker, ctx.now) ?? ctx.staleWorkerSeconds;
   const healthScore = clamp(1 - age / Math.max(1, ctx.staleWorkerSeconds));
+
+  if (ctx.strategy === "smart") {
+    const smart = smartScore(worker, jobType, ctx, priority);
+    return { score: Math.round(smart.score * 10000) / 10000, reason: smart.parts.join(", ") };
+  }
 
   let score =
     cpuScore * weights.cpu +
@@ -144,7 +240,7 @@ export function selectWorker(
   let best: SelectionResult | null = null;
   for (const worker of candidates) {
     if (!eligibility(worker, jobType, ctx).eligible) continue;
-    const { score, reason } = scoreCandidate(worker, ctx, priority);
+    const { score, reason } = scoreCandidate(worker, ctx, priority, jobType);
     if (
       !best ||
       score > best.score ||

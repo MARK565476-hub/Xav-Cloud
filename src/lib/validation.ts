@@ -97,7 +97,7 @@ const weightsSchema = z.object({
 });
 
 export const dispatcherSettingsSchema = z.object({
-  strategy: z.enum(["least_loaded", "capability_based", "round_robin", "priority_aware"]),
+  strategy: z.enum(["smart", "least_loaded", "capability_based", "round_robin", "priority_aware"]),
   weights: weightsSchema,
   retryMaxAttempts: z.coerce.number().int().min(1).max(20),
   retryBackoffSeconds: z.coerce.number().int().min(0).max(3600),

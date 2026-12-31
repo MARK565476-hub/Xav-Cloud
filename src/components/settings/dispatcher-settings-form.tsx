@@ -90,6 +90,7 @@ export function DispatcherSettingsForm({
             disabled={readOnly}
             onChange={(event) => update("strategy", event.target.value as typeof form.strategy)}
           >
+            <option value="smart">Smart (recommended)</option>
             <option value="least_loaded">Least loaded</option>
             <option value="capability_based">Capability based</option>
             <option value="round_robin">Round robin</option>

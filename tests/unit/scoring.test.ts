@@ -115,3 +115,52 @@ describe("worker scoring", () => {
     expect(result?.worker.id).toBe(first.id);
   });
 });
+
+describe("smart strategy", () => {
+  it("prefers a reliable, experienced, fast worker over a new one with the same load", () => {
+    const veteran = worker({
+      id: "00000000-0000-4000-8000-000000000021",
+      jobsCompleted: 40,
+      jobsFailed: 1,
+      typeStats: { echo: { completed: 25, failed: 0, avgDurationMs: 1500 } },
+    });
+    const rookie = worker({ id: "00000000-0000-4000-8000-000000000022" });
+    const result = selectWorker([rookie, veteran], "echo", context({ strategy: "smart" }));
+    expect(result?.worker.id).toBe(veteran.id);
+  });
+
+  it("avoids a worker that just failed the same job type", () => {
+    const failing = worker({
+      id: "00000000-0000-4000-8000-000000000031",
+      cpuUsage: 1,
+      typeStats: { echo: { completed: 10, failed: 0, avgDurationMs: 500 } },
+      recentFailures: { echo: 3 },
+    });
+    const healthy = worker({ id: "00000000-0000-4000-8000-000000000032", cpuUsage: 25 });
+    const result = selectWorker([failing, healthy], "echo", context({ strategy: "smart" }));
+    expect(result?.worker.id).toBe(healthy.id);
+  });
+
+  it("prefers the worker with fewer running jobs on a busy fleet", () => {
+    const busy = worker({
+      id: "00000000-0000-4000-8000-000000000041",
+      currentJobCount: 1,
+      maxConcurrentJobs: 2,
+    });
+    const idle = worker({
+      id: "00000000-0000-4000-8000-000000000042",
+      currentJobCount: 0,
+      maxConcurrentJobs: 2,
+    });
+    const result = selectWorker([busy, idle], "echo", context({ strategy: "smart" }));
+    expect(result?.worker.id).toBe(idle.id);
+  });
+
+  it("reports smart score parts in the reason", () => {
+    const scored = scoreCandidate(worker(), context({ strategy: "smart" }), 8, "echo");
+    expect(scored.reason).toContain("reliability");
+    expect(scored.reason).toContain("speed");
+    expect(scored.score).toBeGreaterThan(0);
+    expect(scored.score).toBeLessThanOrEqual(1);
+  });
+});
