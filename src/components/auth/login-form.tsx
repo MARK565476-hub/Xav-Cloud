@@ -1,7 +1,6 @@
 "use client";
 
 import { useState } from "react";
-import { useRouter } from "next/navigation";
 import { AlertCircle, ArrowRight, Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -9,7 +8,6 @@ import { Label } from "@/components/ui/label";
 import { apiFetch } from "@/lib/api-client";
 
 export function LoginForm() {
-  const router = useRouter();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [rememberMe, setRememberMe] = useState(true);
@@ -25,8 +23,9 @@ export function LoginForm() {
         method: "POST",
         body: JSON.stringify({ email, password, rememberMe }),
       });
-      router.replace("/");
-      router.refresh();
+      // Full page load: the server reads the new session cookie and opens the dashboard.
+      window.location.assign("/");
+      return;
     } catch (requestError) {
       setError(requestError instanceof Error ? requestError.message : "Sign in failed");
       setPending(false);
