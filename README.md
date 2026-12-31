@@ -181,6 +181,20 @@ Tables: `roles`, `users`, `sessions`, `api_keys`, `registration_tokens`, `provid
 
 Constraints enforce valid statuses, priorities (1-10), attempts, timeouts and idempotency keys. Indexes cover the queue order, running leases, worker heartbeats, events and audit lookups. `updated_at` triggers exist on mutable core tables.
 
+### Add a Railway worker in one step
+
+Give a Railway workspace token (from https://railway.com/account/tokens) and a worker name. The script registers the worker in XAV, creates the Railway project, service, variables and public domain, connects the GitHub repo for auto deploy on push, and waits for `/healthz`.
+
+```bash
+RAILWAY_API_TOKEN=rlwy_wksp_... \
+XAV_ADMIN_EMAIL=admin@xavcloud.local XAV_ADMIN_PASSWORD=... \
+npm run worker:railway -- --name "Worker-ABCD(6)"
+```
+
+Options: `--token`, `--name`, `--service`, `--project`, `--repo`, `--branch`, `--controller`, `--admin-email`, `--admin-password`, `--check` (validate the token only). The controller defaults to `https://xav-cloud-services.vercel.app`; set `XAV_CONTROLLER_URL` for another controller.
+
+If the Railway account is not linked to GitHub, `serviceConnect` fails with "User does not have access to the repo". The script then deploys the local code with `railway up`. To get auto deploy on push for that worker, link GitHub in that Railway account (https://railway.com/account) and give the Railway app access to `MARK565476-hub/Xav-Cloud`.
+
 ### Keep Render free workers awake
 
 Render Free web services sleep after 15 minutes without traffic, and each workspace gets 750 Free instance hours per month (shared by all services). Supabase pg_cron + pg_net (`migrations/003_keepalive.sql`) pings all worker health endpoints every 5 minutes so they stay online. `cron.job` shows the schedule and `net._http_response` shows the ping results. The workflow `.github/workflows/keep-workers-awake.yml` does the same, but GitHub Actions did not run it for this repo. Note: keeping three workers awake 24/7 needs about 2232 hours per month, so the workspace will run out of free hours in about 10 days. Options: keep only one worker online (744 hours), or upgrade workers to paid instances (no sleep, no hour limit).

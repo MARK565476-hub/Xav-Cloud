@@ -15,6 +15,7 @@
     "db:seed": "tsx scripts/seed.ts",
     "dispatcher": "tsx scripts/dispatcher.ts",
     "worker": "tsx worker/agent.ts",
+    "worker:railway": "tsx scripts/add-railway-worker.ts",
     "simulate": "tsx scripts/simulate-workers.ts"
   },
   "dependencies": {
