@@ -5,6 +5,9 @@ name: Keep Render workers awake
 on:
   schedule:
     - cron: "*/5 * * * *"
+  push:
+    paths:
+      - ".github/workflows/keep-workers-awake.yml"
   workflow_dispatch:
 
 jobs:
