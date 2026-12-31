@@ -1,0 +1,12 @@
+node_modules/
+.next/
+out/
+.env
+.env.local
+.env.*.local
+*.log
+.tmp/
+coverage/
+.DS_Store
+next-env.d.ts
+.worker-credentials*.json

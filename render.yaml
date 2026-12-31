@@ -1,0 +1,41 @@
+# Render Blueprint for XAV Cloud Services workers.
+# Deploy from a Git repository: Render Dashboard -> New -> Blueprint -> pick the repo.
+# Before the first deploy, mint worker credentials:
+#   1. Open the deployed controller -> Workers -> Register worker -> copy the token.
+#   2. Run locally: WORKER_CONTROLLER_URL=https://<your-app>.vercel.app \
+#        WORKER_REGISTRATION_TOKEN=wrt_... WORKER_PROVIDER=render WORKER_TYPE=normal \
+#        WORKER_NAME=render-worker-01 npm run worker
+#   3. Copy workerId and token from .worker-credentials.json into WORKER_ID and WORKER_TOKEN below.
+# The controller URL and both credentials are secrets: set them in the Render dashboard.
+services:
+  - type: web
+    name: xav-worker-01
+    runtime: docker
+    plan: free
+    region: oregon
+    dockerfilePath: ./Dockerfile
+    dockerContext: .
+    healthCheckPath: /healthz
+    envVars:
+      - key: WORKER_CONTROLLER_URL
+        sync: false
+      - key: WORKER_ID
+        sync: false
+      - key: WORKER_TOKEN
+        sync: false
+      - key: WORKER_PROVIDER
+        value: render
+      - key: WORKER_TYPE
+        value: normal
+      - key: WORKER_NAME
+        value: render-worker-01
+      - key: WORKER_SUPPORTED_JOB_TYPES
+        value: echo,sleep,sha256,wordcount,fibonacci,cpu-benchmark
+      - key: WORKER_MAX_CONCURRENT_JOBS
+        value: "2"
+      - key: WORKER_MEMORY_MB
+        value: "512"
+      - key: WORKER_HEALTH_PORT
+        value: "10000"
+      - key: WORKER_CREDENTIALS_FILE
+        value: /tmp/worker-credentials.json

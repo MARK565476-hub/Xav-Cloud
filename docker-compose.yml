@@ -1,0 +1,144 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: xav
+      POSTGRES_PASSWORD: xav
+      POSTGRES_DB: xav_cloud
+    ports:
+      - "127.0.0.1:5432:5432"
+    volumes:
+      - xav-postgres:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U xav -d xav_cloud"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  redis:
+    image: redis:7-alpine
+    ports:
+      - "127.0.0.1:6379:6379"
+    command: ["redis-server", "--appendonly", "yes"]
+    volumes:
+      - xav-redis:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  migrate:
+    build:
+      context: .
+      target: worker
+    command: ["npx", "tsx", "scripts/migrate.ts"]
+    environment:
+      DATABASE_URL: postgresql://xav:xav@postgres:5432/xav_cloud
+    depends_on:
+      postgres:
+        condition: service_healthy
+    restart: "no"
+
+  seed:
+    build:
+      context: .
+      target: worker
+    command: ["npx", "tsx", "scripts/seed.ts"]
+    environment:
+      DATABASE_URL: postgresql://xav:xav@postgres:5432/xav_cloud
+      SEED_ADMIN_EMAIL: ${SEED_ADMIN_EMAIL:-admin@xavcloud.local}
+      SEED_ADMIN_PASSWORD: ${SEED_ADMIN_PASSWORD:-ChangeMe!12345}
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    restart: "no"
+
+  web:
+    build:
+      context: .
+      target: web
+    environment:
+      DATABASE_URL: postgresql://xav:xav@postgres:5432/xav_cloud
+      REDIS_URL: redis://redis:6379
+      AUTH_SECRET: ${AUTH_SECRET:-local-docker-auth-secret-change-me}
+      CRON_SECRET: ${CRON_SECRET:-local-docker-cron-secret}
+      APP_URL: http://localhost:3000
+      NODE_ENV: production
+    ports:
+      - "127.0.0.1:3000:3000"
+    depends_on:
+      seed:
+        condition: service_completed_successfully
+      redis:
+        condition: service_healthy
+    restart: unless-stopped
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "node",
+          "-e",
+          "fetch('http://127.0.0.1:3000/api/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))",
+        ]
+      interval: 30s
+      timeout: 5s
+      start_period: 30s
+      retries: 3
+
+  dispatcher:
+    build:
+      context: .
+      target: worker
+    command: ["npx", "tsx", "scripts/dispatcher.ts"]
+    environment:
+      DATABASE_URL: postgresql://xav:xav@postgres:5432/xav_cloud
+      REDIS_URL: redis://redis:6379
+      DISPATCHER_INTERVAL_MS: "2000"
+    depends_on:
+      seed:
+        condition: service_completed_successfully
+      redis:
+        condition: service_healthy
+    restart: unless-stopped
+
+  # Worker instances. A registration token is single-use, so create one token
+  # per instance in the dashboard, run the worker once to capture
+  # WORKER_ID/WORKER_TOKEN, then start it here with those credentials.
+  worker-01:
+    build:
+      context: .
+      target: worker
+    environment:
+      WORKER_CONTROLLER_URL: http://web:3000
+      WORKER_ID: ${WORKER_01_ID:-}
+      WORKER_TOKEN: ${WORKER_01_TOKEN:-}
+      WORKER_PROVIDER: docker
+      WORKER_TYPE: docker
+      WORKER_NAME: docker-worker-01
+      WORKER_SUPPORTED_JOB_TYPES: echo,sleep,sha256,wordcount,fibonacci,cpu-benchmark
+      WORKER_MAX_CONCURRENT_JOBS: "2"
+      WORKER_MEMORY_MB: "512"
+      WORKER_HEALTH_PORT: "8081"
+    cpus: 1.0
+    mem_limit: 512m
+    restart: unless-stopped
+    depends_on:
+      web:
+        condition: service_started
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "node",
+          "-e",
+          "fetch('http://127.0.0.1:8081/healthz').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))",
+        ]
+      interval: 30s
+      timeout: 5s
+      start_period: 20s
+      retries: 3
+
+volumes:
+  xav-postgres:
+  xav-redis:
