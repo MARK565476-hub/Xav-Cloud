@@ -184,7 +184,8 @@ Constraints enforce valid statuses, priorities (1-10), attempts, timeouts and id
 ### Dispatcher
 
 - Eligibility filters: enabled, online, fresh heartbeat, supported job type, worker capacity, provider enabled and under its job/worker limits.
-- Scoring combines CPU, memory, load and heartbeat health with strategy adjustments (`least_loaded`, `capability_based`, `round_robin`, `priority_aware`). All weights and limits are editable in Settings.
+- Scoring combines CPU, memory, load and heartbeat health with strategy adjustments (`smart` (default), `least_loaded`, `capability_based`, `round_robin`, `priority_aware`).
+- `smart` blends live headroom with reliability (success rate), speed (average run time for the job type), skill (fewer job types = more specialized), experience, provider room and a short cooldown after recent failures of the same job type. All weights and limits are editable in Settings.
 - Assignment (`dispatchTick`) moves queued jobs to `dispatched` with a recorded decision, score, reason and dispatch latency. Stale workers become `offline`, orphaned assignments return to the queue, expired leases become retries or terminal timeouts.
 - Claiming is atomic: a PostgreSQL transaction locks the worker and the chosen job with `FOR UPDATE SKIP LOCKED`, increments attempts, sets the lease, and creates a `job_attempts` row. Two workers cannot claim one job.
 - Execution is at-least-once. Completion is idempotent per attempt; a repeated completion returns success without duplicating the result. Results are limited to 512 KiB and stored in PostgreSQL or S3.
