@@ -1,0 +1,33 @@
+name: Keep Render workers awake
+
+# Render Free web services sleep after 15 minutes without traffic.
+# This job pings every worker health endpoint every 5 minutes so they stay online.
+on:
+  schedule:
+    - cron: "*/5 * * * *"
+  workflow_dispatch:
+
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Ping worker health endpoints
+        run: |
+          urls=(
+            "https://xav-cloud.onrender.com/healthz"
+            "https://xav-worker-02.onrender.com/healthz"
+            "https://xav-worker-03.onrender.com/healthz"
+          )
+          failed=0
+          for url in "${urls[@]}"; do
+            code="000"
+            for attempt in 1 2 3; do
+              code=$(curl -s -m 90 -o /dev/null -w "%{http_code}" "$url" || true)
+              if [ "$code" = "200" ]; then break; fi
+              sleep 5
+            done
+            echo "$url -> $code"
+            if [ "$code" != "200" ]; then failed=1; fi
+          done
+          exit $failed

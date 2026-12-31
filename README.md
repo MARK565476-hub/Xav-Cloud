@@ -181,6 +181,10 @@ Tables: `roles`, `users`, `sessions`, `api_keys`, `registration_tokens`, `provid
 
 Constraints enforce valid statuses, priorities (1-10), attempts, timeouts and idempotency keys. Indexes cover the queue order, running leases, worker heartbeats, events and audit lookups. `updated_at` triggers exist on mutable core tables.
 
+### Keep Render free workers awake
+
+Render Free web services sleep after 15 minutes without traffic, and each workspace gets 750 Free instance hours per month (shared by all services). The workflow `.github/workflows/keep-workers-awake.yml` pings all worker health endpoints every 5 minutes so they stay online. Note: keeping three workers awake 24/7 needs about 2232 hours per month, so the workspace will run out of free hours in about 10 days. Options: keep only one worker online (744 hours), or upgrade workers to paid instances (no sleep, no hour limit).
+
 ### Dispatcher
 
 - Eligibility filters: enabled, online, fresh heartbeat, supported job type, worker capacity, provider enabled and under its job/worker limits.
