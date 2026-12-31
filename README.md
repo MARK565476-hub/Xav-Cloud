@@ -183,7 +183,7 @@ Constraints enforce valid statuses, priorities (1-10), attempts, timeouts and id
 
 ### Keep Render free workers awake
 
-Render Free web services sleep after 15 minutes without traffic, and each workspace gets 750 Free instance hours per month (shared by all services). The workflow `.github/workflows/keep-workers-awake.yml` pings all worker health endpoints every 5 minutes so they stay online. Note: keeping three workers awake 24/7 needs about 2232 hours per month, so the workspace will run out of free hours in about 10 days. Options: keep only one worker online (744 hours), or upgrade workers to paid instances (no sleep, no hour limit).
+Render Free web services sleep after 15 minutes without traffic, and each workspace gets 750 Free instance hours per month (shared by all services). Supabase pg_cron + pg_net (`migrations/003_keepalive.sql`) pings all worker health endpoints every 5 minutes so they stay online. `cron.job` shows the schedule and `net._http_response` shows the ping results. The workflow `.github/workflows/keep-workers-awake.yml` does the same, but GitHub Actions did not run it for this repo. Note: keeping three workers awake 24/7 needs about 2232 hours per month, so the workspace will run out of free hours in about 10 days. Options: keep only one worker online (744 hours), or upgrade workers to paid instances (no sleep, no hour limit).
 
 ### Dispatcher
 
