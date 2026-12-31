@@ -6,6 +6,8 @@ export type Permission =
   | "dispatcher:read"
   | "dispatcher:write"
   | "monitoring:read"
+  | "storage:read"
+  | "storage:write"
   | "providers:read"
   | "providers:write"
   | "settings:read"
@@ -22,6 +24,8 @@ export const ALL_PERMISSIONS: Permission[] = [
   "dispatcher:read",
   "dispatcher:write",
   "monitoring:read",
+  "storage:read",
+  "storage:write",
   "providers:read",
   "providers:write",
   "settings:read",
@@ -41,10 +45,12 @@ const ROLE_PERMISSIONS: Record<string, Permission[]> = {
     "dispatcher:read",
     "dispatcher:write",
     "monitoring:read",
+    "storage:read",
+    "storage:write",
     "providers:read",
     "providers:write",
   ],
-  viewer: ["workers:read", "jobs:read", "dispatcher:read", "monitoring:read", "providers:read"],
+  viewer: ["workers:read", "jobs:read", "dispatcher:read", "monitoring:read", "storage:read", "providers:read"],
 };
 
 export type Principal = {

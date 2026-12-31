@@ -22,6 +22,9 @@ const schema = z.object({
   SEED_ADMIN_EMAIL: z.string().email().default("admin@xavcloud.local"),
   SEED_ADMIN_PASSWORD: z.string().min(10).default("ChangeMe!12345"),
   WORKER_STALE_SECONDS: z.coerce.number().int().min(15).max(3600).default(90),
+  TELEGRAM_BOT_TOKEN: z.string().optional(),
+  TELEGRAM_CHANNEL_ID: z.string().optional(),
+  TELEGRAM_STORAGE_KEY: z.string().optional(),
 });
 
 export type AppEnv = z.infer<typeof schema>;

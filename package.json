@@ -16,7 +16,8 @@
     "dispatcher": "tsx scripts/dispatcher.ts",
     "worker": "tsx worker/agent.ts",
     "worker:railway": "tsx scripts/add-railway-worker.ts",
-    "simulate": "tsx scripts/simulate-workers.ts"
+    "simulate": "tsx scripts/simulate-workers.ts",
+    "storage:telegram": "tsx scripts/telegram-storage-test.ts"
   },
   "dependencies": {
     "@aws-sdk/client-s3": "^3.1197.0",
