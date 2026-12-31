@@ -10,3 +10,7 @@ coverage/
 .DS_Store
 next-env.d.ts
 .worker-credentials*.json
+
+.vercel
+.env.local
+.env.production.local
