@@ -186,6 +186,12 @@ export interface OverviewMetrics {
     timedOut: number;
   };
   utilization: { cpu: number; memory: number };
+  capacity: {
+    totalCpuCores: number;
+    freeCpuCores: number;
+    totalMemoryGb: number;
+    freeMemoryGb: number;
+  };
   queue: { length: number; paused: boolean; redisConfigured: boolean; redisOk: boolean };
   controller: { healthy: boolean; version: string; uptimeSeconds: number };
   database: { ok: boolean; latencyMs: number; error?: string };

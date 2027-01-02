@@ -15,6 +15,8 @@ export function getPool(): Pool {
       ssl: env.DATABASE_SSL ? { rejectUnauthorized: false } : undefined,
       idleTimeoutMillis: 30_000,
       connectionTimeoutMillis: 10_000,
+      keepAlive: true,
+      keepAliveInitialDelayMillis: 10_000,
       application_name: "xav-cloud-services",
     });
     global.__xavPool.on("error", (error) => {

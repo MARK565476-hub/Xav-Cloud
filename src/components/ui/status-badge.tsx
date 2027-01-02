@@ -6,7 +6,7 @@ const STATUS_MAP: Record<
   { variant: "success" | "warning" | "danger" | "neutral" | "info" | "violet"; dot: string; label?: string }
 > = {
   online: { variant: "success", dot: "bg-emerald-400" },
-  busy: { variant: "info", dot: "bg-sky-400" },
+  busy: { variant: "info", dot: "bg-sky-400", label: "working" },
   running: { variant: "info", dot: "bg-sky-400" },
   dispatched: { variant: "violet", dot: "bg-violet-400" },
   queued: { variant: "warning", dot: "bg-amber-400" },

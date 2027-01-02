@@ -7,15 +7,13 @@ import { Topbar } from "@/components/layout/topbar";
 export const dynamic = "force-dynamic";
 
 export default async function DashboardLayout({ children }: { children: React.ReactNode }) {
-  const user = await getSessionUser();
+  const [user, settings] = await Promise.all([
+    getSessionUser(),
+    getSystemSettings().catch(() => null),
+  ]);
   if (!user) redirect("/login");
 
-  let maintenance = false;
-  try {
-    maintenance = (await getSystemSettings()).maintenanceMode;
-  } catch {
-    maintenance = false;
-  }
+  const maintenance = settings?.maintenanceMode ?? false;
 
   return (
     <div className="min-h-screen">

@@ -10,7 +10,7 @@ import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 
 const TITLES: Array<[string, string]> = [
-  ["/workers", "Workers"],
+  ["/workers", "Worker list"],
   ["/dispatcher", "Dispatcher"],
   ["/jobs", "Jobs"],
   ["/infrastructure", "Infrastructure"],

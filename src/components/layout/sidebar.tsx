@@ -2,27 +2,13 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import {
-  Activity,
-  Boxes,
-  Cpu,
-  LayoutDashboard,
-  ListChecks,
-  Server,
-  Settings,
-  TerminalSquare,
-} from "lucide-react";
+import { Activity, Cpu, LayoutDashboard } from "lucide-react";
 import { BrandLockup } from "@/components/logo";
 import { cn } from "@/lib/utils";
 
 const NAV = [
   { href: "/", label: "Overview", icon: LayoutDashboard },
-  { href: "/workers", label: "Workers", icon: Cpu },
-  { href: "/dispatcher", label: "Dispatcher", icon: Boxes },
-  { href: "/jobs", label: "Jobs", icon: ListChecks },
-  { href: "/infrastructure", label: "Infrastructure", icon: Server },
-  { href: "/logs", label: "Logs & Monitoring", icon: TerminalSquare },
-  { href: "/settings", label: "Settings", icon: Settings },
+  { href: "/workers", label: "Worker list", icon: Cpu },
 ];
 
 function isActive(pathname: string, href: string): boolean {

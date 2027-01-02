@@ -35,7 +35,15 @@ export default async function OverviewPage() {
     getEvents({ limit: 8, offset: 0 }),
   ]);
 
-  const { workers, jobs, utilization, queue, controller, database, throughput } = overview;
+  const { workers, jobs, utilization, capacity, queue, controller, database, throughput } = overview;
+  const usedMemoryPct =
+    capacity.totalMemoryGb > 0
+      ? Math.round((1 - capacity.freeMemoryGb / capacity.totalMemoryGb) * 1000) / 10
+      : 0;
+  const usedCpuPct =
+    capacity.totalCpuCores > 0
+      ? Math.round((1 - capacity.freeCpuCores / capacity.totalCpuCores) * 1000) / 10
+      : 0;
 
   return (
     <div className="space-y-6">
@@ -46,10 +54,47 @@ export default async function OverviewPage() {
         actions={<AutoRefresh seconds={10} />}
       />
 
+      <section className="grid gap-4 md:grid-cols-2">
+        <Card>
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2">
+              <MemoryStick className="h-3.5 w-3.5 text-violet-400/80" /> Available RAM · all workers
+            </CardTitle>
+            <CardDescription>Free memory reported by all online workers, in GB</CardDescription>
+          </CardHeader>
+          <CardContent>
+            <div className="text-4xl font-semibold tabular text-white">
+              {capacity.freeMemoryGb} GB
+            </div>
+            <div className="mt-1 text-xs text-white/45">
+              free of {capacity.totalMemoryGb} GB total ({usedMemoryPct}% in use)
+            </div>
+            <UtilizationBar value={usedMemoryPct} className="mt-3" />
+          </CardContent>
+        </Card>
+        <Card>
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2">
+              <Cpu className="h-3.5 w-3.5 text-sky-400/80" /> CPU · all workers
+            </CardTitle>
+            <CardDescription>CPU cores reported by all online workers</CardDescription>
+          </CardHeader>
+          <CardContent>
+            <div className="text-4xl font-semibold tabular text-white">
+              {capacity.totalCpuCores} cores
+            </div>
+            <div className="mt-1 text-xs text-white/45">
+              {capacity.freeCpuCores} cores free ({usedCpuPct}% in use)
+            </div>
+            <UtilizationBar value={usedCpuPct} className="mt-3" />
+          </CardContent>
+        </Card>
+      </section>
+
       <section className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         <MetricCard label="Registered workers" value={formatNumber(workers.total)} hint={`${workers.disabled} disabled`} icon={Users} />
         <MetricCard label="Online workers" value={formatNumber(workers.online)} hint={`${workers.stale} stale heartbeat(s)`} icon={Activity} tone="success" />
-        <MetricCard label="Busy workers" value={formatNumber(workers.busy)} hint="Running at least one job" icon={Cpu} tone="info" />
+        <MetricCard label="Working workers" value={formatNumber(workers.busy)} hint="Running at least one job" icon={Cpu} tone="info" />
         <MetricCard label="Offline workers" value={formatNumber(workers.offline)} hint="No recent heartbeat" icon={CircleSlash} />
       </section>
 

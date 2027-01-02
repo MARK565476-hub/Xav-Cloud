@@ -11,8 +11,8 @@ const CONTROLLER_VERSION = process.env.npm_package_version ?? "1.0.0";
 const STARTED_AT = Date.now();
 
 export async function getOverview(): Promise<OverviewMetrics> {
-  const settings = await getDispatcherSettings();
-  const [workerCounts, jobCounts, utilization, throughput, providers, topWorkers, database, queue] =
+  const settingsPromise = getDispatcherSettings();
+  const [workerCounts, jobCounts, utilization, throughput, providers, topWorkers, capacity, database, queue] =
     await Promise.all([
       query<{
         total: number;
@@ -27,9 +27,8 @@ export async function getOverview(): Promise<OverviewMetrics> {
                 count(*) FILTER (WHERE status = 'busy')::int AS busy,
                 count(*) FILTER (WHERE status = 'offline')::int AS offline,
                 count(*) FILTER (WHERE status = 'disabled')::int AS disabled,
-                count(*) FILTER (WHERE enabled AND (last_heartbeat_at IS NULL OR last_heartbeat_at < now() - make_interval(secs => $1)))::int AS stale
+                count(*) FILTER (WHERE enabled AND (last_heartbeat_at IS NULL OR last_heartbeat_at < now() - make_interval(secs => COALESCE((SELECT stale_worker_seconds FROM dispatcher_settings WHERE id = 1), 90))))::int AS stale
          FROM workers WHERE deregistered_at IS NULL`,
-        [settings.staleWorkerSeconds],
       ),
       query<{
         total: number;
@@ -93,12 +92,28 @@ export async function getOverview(): Promise<OverviewMetrics> {
          WHERE status IN ('online', 'busy') AND deregistered_at IS NULL
          ORDER BY cpu_usage DESC LIMIT 5`,
       ),
+      query<{
+        total_cpu: number;
+        free_cpu: number;
+        total_memory_mb: number;
+        free_memory_mb: number;
+      }>(
+        `SELECT
+           COALESCE(sum(cpu_cores), 0)::float AS total_cpu,
+           COALESCE(sum(cpu_cores * (1 - LEAST(GREATEST(cpu_usage, 0), 100) / 100.0)), 0)::float AS free_cpu,
+           COALESCE(sum(memory_mb), 0)::float AS total_memory_mb,
+           COALESCE(sum(memory_mb * (1 - LEAST(GREATEST(memory_usage, 0), 100) / 100.0)), 0)::float AS free_memory_mb
+         FROM workers
+         WHERE status IN ('online', 'busy') AND enabled AND deregistered_at IS NULL`,
+      ),
       pingDatabase(),
       getQueueHealth(),
     ]);
+  const settings = await settingsPromise;
 
   const workers = workerCounts.rows[0];
   const jobs = jobCounts.rows[0];
+  const cap = capacity.rows[0];
   const done = throughput.rows[0];
   const finished = Number(done?.completed ?? 0) + Number(done?.failed ?? 0);
 
@@ -124,6 +139,12 @@ export async function getOverview(): Promise<OverviewMetrics> {
     utilization: {
       cpu: Math.round(Number(utilization.rows[0]?.cpu ?? 0) * 10) / 10,
       memory: Math.round(Number(utilization.rows[0]?.memory ?? 0) * 10) / 10,
+    },
+    capacity: {
+      totalCpuCores: Math.round(Number(cap?.total_cpu ?? 0) * 10) / 10,
+      freeCpuCores: Math.round(Number(cap?.free_cpu ?? 0) * 10) / 10,
+      totalMemoryGb: Math.round((Number(cap?.total_memory_mb ?? 0) / 1024) * 100) / 100,
+      freeMemoryGb: Math.round((Number(cap?.free_memory_mb ?? 0) / 1024) * 100) / 100,
     },
     queue: {
       length: Number(jobs?.queued ?? 0) + Number(jobs?.dispatched ?? 0),
@@ -222,11 +243,12 @@ export async function getEvents(filters: {
     conditions.push(`e.worker_id = $${params.length}`);
   }
   const where = conditions.length ? `WHERE ${conditions.join(" AND ")}` : "";
-  const total = await query<{ count: number }>(
-    `SELECT count(*)::int AS count FROM system_events e ${where}`,
-    params,
-  );
-  const result = await query<{
+  const [total, result] = await Promise.all([
+    query<{ count: number }>(
+      `SELECT count(*)::int AS count FROM system_events e ${where}`,
+      params,
+    ),
+    query<{
     id: number;
     level: string;
     source: string;
@@ -241,8 +263,9 @@ export async function getEvents(filters: {
     `SELECT e.*, w.code AS worker_code FROM system_events e
      LEFT JOIN workers w ON w.id = e.worker_id
      ${where} ORDER BY e.created_at DESC LIMIT $${params.length + 1} OFFSET $${params.length + 2}`,
-    [...params, filters.limit, filters.offset],
-  );
+      [...params, filters.limit, filters.offset],
+    ),
+  ]);
   return {
     total: Number(total.rows[0]?.count ?? 0),
     items: result.rows.map((row) => ({

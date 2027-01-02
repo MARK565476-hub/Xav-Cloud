@@ -21,7 +21,7 @@ export default async function WorkersPage() {
     <div className="space-y-6">
       <PageHeader
         eyebrow="Fleet"
-        title="Worker management"
+        title="Worker list"
         description={`${total} registered worker(s) · ${online} online. Workers authenticate with their own token and send heartbeats.`}
         actions={
           <>
@@ -37,7 +37,7 @@ export default async function WorkersPage() {
 
       <Card>
         <CardHeader>
-          <CardTitle>Registered workers</CardTitle>
+          <CardTitle>All workers</CardTitle>
           <CardDescription>
             Utilization comes from the latest heartbeat. Stale workers are detected by the dispatcher.
           </CardDescription>
